@@ -13,14 +13,12 @@ dotenvy = "0.15.7"
 futures = "0.3.32"
 metrics = "0.24.6"
 metrics-exporter-prometheus = "0.18.3"
-pastey = "0.2.3"
-redis = { version = "1.4", features = ["json", "connection-manager", "tokio-comp"] }
+mnemosyne = { git = "https://github.com/arewelazeryet/mnemosyne.git" }
 rosu-mods = { version = "0.4.1", features = ["serde"] }
 rosu-v2 = { version = "0.11.0", features = ["serialize"] }
 serde = "1.0"
 serde_json = "1.0"
-sqlx = { version = "0.9", features = ["runtime-tokio", "derive", "postgres", "macros", "time", "bigdecimal"] }
-time = { version = "0.3", features = ["serde"] }
+sqlx = { version = "0.9.0", features = ["migrate", "runtime-tokio", "postgres"] }
 tokio = "1.52"
 tokio-tungstenite = { version = "0.29.0", features = ["rustls", "rustls-tls-native-roots"] }
 tower = "0.5.3"

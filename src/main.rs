@@ -1,6 +1,4 @@
 mod api;
-mod cache;
-mod database;
 pub mod state;
 
 use std::{env, sync::Arc};
@@ -15,7 +13,7 @@ use tracing_subscriber::EnvFilter;
 
 use crate::{
     api::{aggregates, changelogs},
-    state::AppState,
+    state::new_shared,
 };
 
 #[tokio::main]
@@ -26,8 +24,13 @@ async fn main() -> Result<()> {
     let _ = dotenv();
     tracing::info!("Starting up");
 
-    let state = AppState::new_shared().await?;
-    state.database().migrate().await?;
+    let state = new_shared().await?;
+
+    // Do a scoped migration to avoid holding onto the connection for too long
+    {
+        let mut conn = state.database().acquire().await?;
+        sqlx::migrate!().run(&mut conn).await?;
+    }
 
     let addr = match env::var("APP_ADDR") {
         Ok(addr) => addr,

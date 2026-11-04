@@ -4,13 +4,13 @@ use axum::{
     http::StatusCode,
     routing::get,
 };
+use mnemosyne::{
+    api::{PointLineResponse, RatioRegressionResponse, SinglePointResponse},
+    database::scores::BucketSize,
+};
 use serde::Deserialize;
 
-use crate::{
-    api::models::{PointLineResponse, RatioRegressionResponse, SinglePointResponse},
-    database::models::BucketSize,
-    state::SharedState,
-};
+use crate::state::SharedState;
 
 async fn get_current(
     State(state): State<SharedState>,
@@ -52,19 +52,6 @@ async fn get_highest_user_percentage(
         .inspect_err(|error| tracing::warn!(%error, "Failed to fetch peak ratio from cache"))
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
     tracing::info!("Served peak ratio bar data");
-
-    Ok(Json(response))
-}
-
-async fn get_highest_user_count_within_85th_percentile(
-    State(state): State<SharedState>,
-) -> Result<Json<SinglePointResponse>, StatusCode> {
-    let response = state
-        .get_peak_user_percentile()
-        .await
-        .inspect_err(|error| tracing::warn!(%error, "Failed to fetch peak percentile from cache"))
-        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    tracing::info!("Served peak percentile bar data");
 
     Ok(Json(response))
 }
@@ -128,27 +115,19 @@ pub async fn complete_history_graph(
     State(state): State<SharedState>,
     Query(query): Query<HistoryQuery>,
 ) -> Result<Json<PointLineResponse>, StatusCode> {
-    let response: PointLineResponse;
-    match (query.from, query.to) {
-        (None, None) => {
-            if let BucketSize::Day = query.bucket_size {
-                response = state
-                    .get_complete_history_graph()
-                    .await
-                    .inspect_err(
-                        |error| tracing::warn!(%error, "Failed to fetch history graph from cache"),
-                    )
-                    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-            } else {
-                response = state
-                    .get_complete_weekly_history_graphs()
-                    .await
-                    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?
-                    .into();
-            }
-        }
+    let bucket_size = match query.bucket_size {
+        BucketSize::Day => BucketSize::Day,
+        BucketSize::Week | BucketSize::Month => BucketSize::Week,
+    };
+
+    let response = match (query.from, query.to) {
+        (None, None) => state
+            .get_complete_history_graph(bucket_size)
+            .await
+            .inspect_err(|error| tracing::warn!(%error, "Failed to fetch history graph from cache"))
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
         _ => return Err(StatusCode::BAD_REQUEST),
-    }
+    };
     tracing::info!(
         points = response.timestamp.len(),
         "Served history graph data"
@@ -181,10 +160,6 @@ pub fn router() -> Router<SharedState> {
         .route("/current", get(get_current))
         .route("/peak_users", get(get_highest_user_count))
         .route("/peak_ratio", get(get_highest_user_percentage))
-        .route(
-            "/peak_percentile",
-            get(get_highest_user_count_within_85th_percentile),
-        )
         .route("/charts/day", get(user_count_graph))
         .route("/charts/history", get(both_clients_user_history_graph))
         .route("/charts/complete", get(complete_history_graph))
