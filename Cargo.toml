@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+apalis = "1.3.0"
+apalis-redis = "1.2.0"
 apply = "0.3.0"
 axum = "0.8.9"
 axum-prometheus = "0.10.0"
@@ -16,10 +18,10 @@ metrics-exporter-prometheus = "0.18.3"
 mnemosyne = { git = "https://github.com/arewelazeryet/mnemosyne.git", features = ["openapi"] }
 rosu-mods = { version = "0.4.1", features = ["serde"] }
 rosu-v2 = { version = "0.11.0", features = ["serialize"] }
-serde = "1.0"
+serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sqlx = { version = "0.9.0", features = ["migrate", "runtime-tokio", "postgres"] }
-tokio = "1.52"
+tokio = { version = "1.52", features = ["macros", "rt-multi-thread", "time"] }
 tokio-tungstenite = { version = "0.29.0", features = ["rustls", "rustls-tls-native-roots"] }
 tower = "0.5.3"
 tower-http = { version = "0.7.0", features = ["trace"] }
@@ -28,3 +30,4 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 utoipa = "6.0.0"
 utoipa-axum = "0.3.0"
 utoipa-scalar = { version = "0.4.0", features = ["axum"] }
+icu_decimal = { version = "2"}

@@ -1,4 +1,5 @@
 mod api;
+mod jobs;
 pub mod state;
 
 use std::{env, sync::Arc};
@@ -60,6 +61,13 @@ async fn main() -> Result<()> {
         .split_for_parts();
 
     let router = router.merge(Scalar::with_url("/scalar", api));
+
+    let jobs_state = Arc::clone(&state);
+    tokio::spawn(async move {
+        if let Err(error) = jobs::run(jobs_state).await {
+            tracing::error!(%error, "Cache-warming jobs exited");
+        }
+    });
     describe_gauge!(
         "athena.last_inserted_time",
         Unit::Seconds,
