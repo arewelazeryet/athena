@@ -1,9 +1,18 @@
 use apply::Apply;
-use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
+use axum::{Json, extract::State, http::StatusCode, routing::get};
 use mnemosyne::api::ScoreAggregateResponse;
+use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::state::SharedState;
 
+#[utoipa::path(
+    get,
+    path = "",
+    responses(
+        (status = 200, description = "Daily aggregation of scores", body = [ScoreAggregateResponse]),
+        (status = 500, description = "Server-side error")
+    )
+)]
 pub async fn get_daily_aggregate_graph(
     State(state): State<SharedState>,
 ) -> Result<Json<Vec<ScoreAggregateResponse>>, (StatusCode, String)> {
@@ -17,6 +26,6 @@ pub async fn get_daily_aggregate_graph(
         .apply(Ok)
 }
 
-pub fn router() -> Router<SharedState> {
-    Router::new().route("/aggregate", get(get_daily_aggregate_graph))
+pub fn router() -> OpenApiRouter<SharedState> {
+    OpenApiRouter::new().routes(routes!(get_daily_aggregate_graph))
 }

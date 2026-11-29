@@ -1,5 +1,5 @@
 use axum::{
-    Json, Router,
+    Json,
     extract::{Path, Query, State},
     http::StatusCode,
     routing::get,
@@ -9,9 +9,18 @@ use mnemosyne::{
     database::scores::BucketSize,
 };
 use serde::Deserialize;
+use utoipa_axum::{router::OpenApiRouter, routes};
 
 use crate::state::SharedState;
 
+#[utoipa::path(
+    get,
+    path = "/current",
+    responses(
+        (status = 200, description = "Latest recorded changelog", body = SinglePointResponse),
+        (status = 500, description = "Server-side error")
+    )
+)]
 async fn get_current(
     State(state): State<SharedState>,
 ) -> Result<Json<SinglePointResponse>, StatusCode> {
@@ -30,6 +39,14 @@ async fn get_current(
     Ok(Json(changelog))
 }
 
+#[utoipa::path(
+    get,
+    path = "/peak_users",
+    responses(
+        (status = 200, description = "Changelog with the highest lazer user count", body = SinglePointResponse),
+        (status = 500, description = "Server-side error")
+    )
+)]
 async fn get_highest_user_count(
     State(state): State<SharedState>,
 ) -> Result<Json<SinglePointResponse>, StatusCode> {
@@ -43,6 +60,14 @@ async fn get_highest_user_count(
     Ok(Json(response))
 }
 
+#[utoipa::path(
+    get,
+    path = "/peak_ratio",
+    responses(
+        (status = 200, description = "Changelog with the highest lazer user percentage", body = SinglePointResponse),
+        (status = 500, description = "Server-side error")
+    )
+)]
 async fn get_highest_user_percentage(
     State(state): State<SharedState>,
 ) -> Result<Json<SinglePointResponse>, StatusCode> {
@@ -56,6 +81,14 @@ async fn get_highest_user_percentage(
     Ok(Json(response))
 }
 
+#[utoipa::path(
+    get,
+    path = "/day",
+    responses(
+        (status = 200, description = "User count graph for the day", body = PointLineResponse),
+        (status = 500, description = "Server-side error")
+    )
+)]
 pub async fn user_count_graph(
     State(state): State<SharedState>,
 ) -> Result<Json<PointLineResponse>, StatusCode> {
@@ -69,7 +102,7 @@ pub async fn user_count_graph(
     Ok(Json(response))
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize, Default, utoipa::IntoParams)]
 pub struct HistoryQuery {
     from: Option<i64>,
     to: Option<i64>,
@@ -77,6 +110,15 @@ pub struct HistoryQuery {
     bucket_size: BucketSize,
 }
 
+#[utoipa::path(
+    get,
+    path = "/history",
+    responses(
+        (status = 200, description = "User count graph historically", body = PointLineResponse),
+        (status = 500, description = "Server-side error")
+    ),
+    params(HistoryQuery)
+)]
 pub async fn both_clients_user_history_graph(
     State(state): State<SharedState>,
     Query(query): Query<HistoryQuery>,
@@ -111,6 +153,15 @@ pub async fn both_clients_user_history_graph(
     Ok(Json(response))
 }
 
+#[utoipa::path(
+    get,
+    path = "/complete",
+    responses(
+        (status = 200, description = "All-time user count graph", body = PointLineResponse),
+        (status = 500, description = "Server-side error")
+    ),
+    params(HistoryQuery)
+)]
 pub async fn complete_history_graph(
     State(state): State<SharedState>,
     Query(query): Query<HistoryQuery>,
@@ -135,7 +186,15 @@ pub async fn complete_history_graph(
 
     Ok(Json(response))
 }
-
+#[utoipa::path(
+    get,
+    path = "/ratio_estimate/{percentage}",
+    responses(
+        (status = 200, description = "Estimated time for reaching the milestone", body = RatioRegressionResponse),
+        (status = 500, description = "Server-side error")
+    ),
+    params(("percentage" = f64, Path))
+)]
 pub async fn ratio_estimate(
     State(state): State<SharedState>,
     Path(percentage): Path<f64>,
@@ -154,14 +213,16 @@ pub async fn ratio_estimate(
     Ok(Json(estimate.into()))
 }
 
-pub fn router() -> Router<SharedState> {
+pub fn router() -> OpenApiRouter<SharedState> {
     tracing::debug!("Building bars router");
-    Router::new()
-        .route("/current", get(get_current))
-        .route("/peak_users", get(get_highest_user_count))
-        .route("/peak_ratio", get(get_highest_user_percentage))
-        .route("/charts/day", get(user_count_graph))
-        .route("/charts/history", get(both_clients_user_history_graph))
-        .route("/charts/complete", get(complete_history_graph))
-        .route("/charts/ratio_estimate/{percentage}", get(ratio_estimate))
+    let charts = OpenApiRouter::new()
+        .routes(routes!(user_count_graph))
+        .routes(routes!(both_clients_user_history_graph))
+        .routes(routes!(complete_history_graph))
+        .routes(routes!(ratio_estimate));
+    OpenApiRouter::new()
+        .nest("/charts", charts)
+        .routes(routes!(get_current))
+        .routes(routes!(get_highest_user_count))
+        .routes(routes!(get_highest_user_percentage))
 }

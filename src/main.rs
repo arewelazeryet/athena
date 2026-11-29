@@ -10,6 +10,8 @@ use metrics::{Unit, describe_gauge};
 use tower::ServiceBuilder;
 use tower_http::trace::TraceLayer;
 use tracing_subscriber::EnvFilter;
+use utoipa_axum::router::OpenApiRouter;
+use utoipa_scalar::{Scalar, Servable};
 
 use crate::{
     api::{aggregates, changelogs},
@@ -49,13 +51,15 @@ async fn main() -> Result<()> {
     };
     tracing::info!(%addr, "Listening for HTTP requests");
 
-    let app: Router = Router::new()
-        .nest("/api", api::router())
-        .nest("/api", aggregates::router())
-        .nest("/api/changelogs", changelogs::router())
+    let (router, api) = OpenApiRouter::new()
+        .nest("/distribution", api::router())
+        .nest("/aggregate", aggregates::router())
+        .nest("/changelogs", changelogs::router())
         .layer(ServiceBuilder::new().layer(TraceLayer::new_for_http()))
-        .with_state(Arc::clone(&state));
+        .with_state(Arc::clone(&state))
+        .split_for_parts();
 
+    let router = router.merge(Scalar::with_url("/scalar", api));
     describe_gauge!(
         "athena.last_inserted_time",
         Unit::Seconds,
@@ -63,7 +67,7 @@ async fn main() -> Result<()> {
     );
 
     tokio::select! {
-        _ = axum::serve(listener, app) => {}
+        _ = axum::serve(listener, router.into_make_service()) => {}
     }
 
     Ok(())

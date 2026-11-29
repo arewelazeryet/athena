@@ -13,7 +13,7 @@ dotenvy = "0.15.7"
 futures = "0.3.32"
 metrics = "0.24.6"
 metrics-exporter-prometheus = "0.18.3"
-mnemosyne = { git = "https://github.com/arewelazeryet/mnemosyne.git" }
+mnemosyne = { git = "https://github.com/arewelazeryet/mnemosyne.git", features = ["openapi"] }
 rosu-mods = { version = "0.4.1", features = ["serde"] }
 rosu-v2 = { version = "0.11.0", features = ["serialize"] }
 serde = "1.0"
@@ -25,3 +25,6 @@ tower = "0.5.3"
 tower-http = { version = "0.7.0", features = ["trace"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+utoipa = "6.0.0"
+utoipa-axum = "0.3.0"
+utoipa-scalar = { version = "0.4.0", features = ["axum"] }
